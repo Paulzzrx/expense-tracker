@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiPlus } from 'react-icons/fi';
 import { toast } from 'react-toastify';
 import { getCategories } from '../api/categoryApi';
@@ -11,6 +11,7 @@ import MonthlyBarChart from '../components/MonthlyBarChart';
 import ExpensesTable from '../components/ExpensesTable';
 import ExpenseModal from '../components/ExpenseModal';
 import Pagination from '../components/Pagination';
+import LoadError from '../components/LoadError';
 import { currentMonth, today } from '../utils/format';
 import { getErrorMessage } from '../utils/getErrorMessage';
 import '../styles/dashboard.css';
@@ -25,30 +26,46 @@ export default function DashboardPage() {
   const [categories, setCategories] = useState([]);
   const [monthSummary, setMonthSummary] = useState(null);
   const [yearSummary, setYearSummary] = useState(null);
-  const [expenses, setExpenses] = useState([]);
+  const [expenses, setExpenses] = useState(null);
   const [pagination, setPagination] = useState(null);
+
+  // 'loading' | 'ready' | 'error'
+  const [summaryStatus, setSummaryStatus] = useState('loading');
+  const [expensesStatus, setExpensesStatus] = useState('loading');
+
+  // Number of the last request sent. An older response that arrives late is ignored
+  const lastSummaryRequest = useRef(0);
+  const lastExpensesRequest = useRef(0);
 
   // undefined = modal closed | null = new expense | object = editing that expense
   const [editingExpense, setEditingExpense] = useState(undefined);
 
   const loadSummaries = useCallback(async () => {
+    const request = ++lastSummaryRequest.current;
+    setSummaryStatus('loading');
     try {
       const [monthData, yearData] = await Promise.all([getMonthSummary(month), getYearSummary(month.slice(0, 4))]);
+      if (request !== lastSummaryRequest.current) return;
       setMonthSummary(monthData);
       setYearSummary(yearData);
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Could not load the summary'));
+      setSummaryStatus('ready');
+    } catch {
+      if (request === lastSummaryRequest.current) setSummaryStatus('error');
     }
   }, [month]);
 
   const loadExpenses = useCallback(async () => {
+    const request = ++lastExpensesRequest.current;
+    setExpensesStatus('loading');
     try {
       const filters = { month, page, limit: PAGE_SIZE, categoryId: categoryId || undefined };
       const result = await getExpenses(filters);
+      if (request !== lastExpensesRequest.current) return;
       setExpenses(result.data);
       setPagination(result.pagination);
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Could not load expenses'));
+      setExpensesStatus('ready');
+    } catch {
+      if (request === lastExpensesRequest.current) setExpensesStatus('error');
     }
   }, [month, page, categoryId]);
 
@@ -94,6 +111,10 @@ export default function DashboardPage() {
     }
   }
 
+  // Only fade content that is already on the screen. The first load has its own placeholders
+  const summaryFading = summaryStatus === 'loading' && monthSummary !== null;
+  const expensesFading = expensesStatus === 'loading' && expenses !== null;
+
   return (
     <div className="dashboard">
       <div className="page-header">
@@ -101,12 +122,20 @@ export default function DashboardPage() {
         <MonthSelector month={month} onChange={handleMonthChange} />
       </div>
 
-      <SummaryCards monthSummary={monthSummary} yearSummary={yearSummary} />
+      {summaryStatus === 'error' ? (
+        <div className="card summary-error">
+          <LoadError message="Could not load the summary." onRetry={loadSummaries} />
+        </div>
+      ) : (
+        <div className={summaryFading ? 'is-loading' : ''} aria-busy={summaryStatus === 'loading'}>
+          <SummaryCards monthSummary={monthSummary} yearSummary={yearSummary} />
 
-      <section className="charts">
-        <CategoryPieChart data={monthSummary?.byCategory ?? []} />
-        <MonthlyBarChart data={yearSummary?.byMonth ?? []} selectedMonth={month} />
-      </section>
+          <section className="charts">
+            <CategoryPieChart data={monthSummary?.byCategory} />
+            <MonthlyBarChart data={yearSummary?.byMonth} selectedMonth={month} />
+          </section>
+        </div>
+      )}
 
       <section className="card">
         <div className="section-header">
@@ -126,8 +155,14 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <ExpensesTable expenses={expenses} onEdit={setEditingExpense} onDelete={handleDelete} />
-        <Pagination pagination={pagination} onPageChange={setPage} />
+        {expensesStatus === 'error' ? (
+          <LoadError message="Could not load expenses." onRetry={loadExpenses} />
+        ) : (
+          <div className={expensesFading ? 'is-loading' : ''} aria-busy={expensesStatus === 'loading'}>
+            <ExpensesTable expenses={expenses} onEdit={setEditingExpense} onDelete={handleDelete} />
+            <Pagination pagination={pagination} onPageChange={setPage} />
+          </div>
+        )}
       </section>
 
       {editingExpense !== undefined && (

@@ -136,6 +136,44 @@
   gap: 8px;
 }
 
+/* Loading and error states */
+.is-loading {
+  opacity: 0.5;
+  pointer-events: none;
+  /* The delay avoids a flash when the API answers fast */
+  transition: opacity 0.15s 0.15s;
+}
+
+.skeleton {
+  display: inline-block;
+  width: 90px;
+  height: 1em;
+  border-radius: 6px;
+  background: var(--color-border);
+  vertical-align: middle;
+}
+
+/* Same height as the charts, so the page does not jump */
+.chart-loading {
+  display: grid;
+  place-items: center;
+  height: 260px;
+  color: var(--color-muted);
+}
+
+.load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 0;
+  color: var(--color-muted);
+}
+
+.summary-error {
+  margin-bottom: 20px;
+}
+
 @media (max-width: 960px) {
   .summary-cards {
     grid-template-columns: repeat(2, 1fr);

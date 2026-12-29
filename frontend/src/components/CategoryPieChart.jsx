@@ -1,13 +1,15 @@
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { formatCurrency } from '../utils/format';
 
-// data = monthSummary.byCategory -> [{ name, color, total }]
+// data = monthSummary.byCategory -> [{ name, color, total }] (undefined while loading)
 export default function CategoryPieChart({ data }) {
   return (
     <div className="card chart-card">
       <h3>By category</h3>
 
-      {data.length === 0 ? (
+      {!data ? (
+        <p className="chart-loading">Loading chart...</p>
+      ) : data.length === 0 ? (
         <p className="empty-state">No expenses in this month.</p>
       ) : (
         <ResponsiveContainer width="100%" height={260}>

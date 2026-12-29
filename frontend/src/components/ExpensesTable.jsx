@@ -2,6 +2,9 @@ import { FiEdit2, FiTrash2 } from 'react-icons/fi';
 import { formatCurrency, formatDate } from '../utils/format';
 
 export default function ExpensesTable({ expenses, onEdit, onDelete }) {
+  // null = the first load has not finished yet
+  if (!expenses) return <p className="page-loading">Loading expenses...</p>;
+
   if (expenses.length === 0) {
     return <p className="empty-state">No expenses found. Click "Add expense" to create one.</p>;
   }
